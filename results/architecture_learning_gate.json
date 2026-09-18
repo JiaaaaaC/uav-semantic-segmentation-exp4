@@ -1,0 +1,33 @@
+{
+  "run_signature": "rtx5060_dinov2l_hybridfpn_fp32ema_balanceddomain_24_8_3_v3",
+  "variant": "large",
+  "checked_at": "2026-08-30 10:51:27",
+  "sample": "0013.png",
+  "steps": 40,
+  "initial_loss": 1.812901496887207,
+  "final_loss": 0.32712510228157043,
+  "initial_mIoU": 0.012793197328041201,
+  "final_mIoU": 0.7911608483879952,
+  "final_class_iou": {
+    "0": 0.7885355289343271,
+    "1": 0.9112390294036774,
+    "2": 0.6467780429594272,
+    "3": 0.8337990172463629,
+    "4": 0.7747336377473364,
+    "5": 0.6110381077529566,
+    "6": 0.9720025746718786,
+    "7": null
+  },
+  "gradient_norm_mean": {
+    "dino": 0.1715550211661581,
+    "fpn": 0.5315524045274489,
+    "pixel_decoder": 0.2711205362701667,
+    "query_decoder": 0.024509811784303892,
+    "dense_head": 1.4659443631768228,
+    "class_predictor": 0.20678228326141834
+  },
+  "trainable_dtypes": [
+    "torch.float32"
+  ],
+  "passed": true
+}

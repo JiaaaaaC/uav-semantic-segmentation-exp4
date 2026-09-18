@@ -1,0 +1,29 @@
+{
+  "checked_at": "2026-08-30 10:56:31",
+  "preferred_variant": "large",
+  "active_variant": "large",
+  "large_confirmed_oom": false,
+  "crop_size": 768,
+  "batch_size": 1,
+  "gradient_accumulation": 8,
+  "peak_allocated_gb": 4.79502010345459,
+  "single_step_seconds": 1.624255895614624,
+  "batch2_training_ok": false,
+  "batch2_step_seconds": null,
+  "batch2_peak_gb": null,
+  "direct_1024_inference": true,
+  "direct_1024_seconds": 0.41319894790649414,
+  "direct_1024_peak_gb": 3.832812786102295,
+  "forward_shape": [
+    1,
+    8,
+    768,
+    768
+  ],
+  "mask2former_query_mask_shape": [
+    1,
+    80,
+    192,
+    192
+  ]
+}

@@ -1,0 +1,63 @@
+第四次实验 DINOv2-L + Mask2Former：全面检查与重构说明
+========================================================
+
+一、旧 8 轮为什么日志很差
+
+1. 日志验证的始终是 EMA Teacher，而不是 Student。
+2. 旧实现把 query decoder、class predictor 等约 557.5 万个可训练参数永久转成 BF16；AdamW 动量也成为 BF16。
+3. Teacher 又使用固定 decay=0.999 在 BF16 权重上做 EMA，小更新低于 BF16 量化步长，导致 Teacher query head 接近随机初始化。
+4. 对旧 epoch 8 断点做同批只读对照：Student random-val 50 张 mIoU=0.78146、domain-val 100 张 mIoU=0.69254；EMA 仅为 0.22611/0.13912。因此旧日志不能代表 Student 或 DINOv2-L 的真实学习能力。
+5. 旧 loss 的 raw query loss=5.3415。虽然代码写 0.20 权重，它实际约占总 loss 的 65%，压过 CE/Lovasz。
+
+结论：不是 DINOv2-L 主体“学不会”，而是 BF16 optimizer/EMA、query-only 监督和验证链路共同造成严重误判。旧 8 轮不得续训。
+
+二、确认无误的部分
+
+- 6996 对 train/mask、500 张 test_1 的配对正确。
+- 原始 0->255 ignore、1~8->内部 0~7、提交再 +1 的映射正确。
+- ignore_index、混淆矩阵、mIoU、per-class IoU 计算正确。
+- 768 overlap sliding-window 无覆盖空洞；提交为 1024x1024、L、uint8、ID 1~8。
+- Class-Aware Crop 的类别 ID 对应正确。
+
+三、本次已完成的模型与训练重构
+
+- 所有参数和 AdamW state 保持 FP32；BF16 只用于 autocast 算子。
+- EMA Teacher 从 Student 精确复制，随后使用前期快速跟随、后期渐进到 0.999 的 FP32 EMA。
+- 前两轮同时完整验证 Student 和 EMA；第二轮若 random-val 差距仍大于 0.08，立即停训报警。
+- DINO 四层中间特征改成带 GroupNorm 的 top-down FPN；随机 spatial stem 通过小门控补充边界，不再递归主导全部尺度。
+- 新增 pixel-decoder dense semantic 主头；Mask2Former query head 保留并使用 deep supervision。
+- 最终仍是单个 DINOv2-L + Mask2Former 模型，dense/query 仅在同一模型内受限融合，不是 ensemble。
+- Loss 改为 0.65 Weighted CE + 0.30 Lovasz + 0.03 层均值 query loss，避免 query loss 再次压倒主监督。
+- 增加 500 optimizer-update LR warmup，再接 Poly decay。
+- Rare sampling 改为每轮至少覆盖约 85% 唯一真实图片，再用少量 weighted sampling 补充稀有类；半监督阶段仍严格维持约 20% pseudo 采样。
+- 约 25% clean/mild 视图用于稳定随机头收敛，其余继续做强域泛化增强。
+
+四、验证集重构
+
+旧 split 整体拿走 cluster 6/7，永久移除了约 40.49% Vehicle、30.03% Building、22.37% Forest 真实像素；Farmland 在 domain-val 只有 4 张，导致选模被少量样本扭曲。
+
+新 split：train=6016、domain-val=700、random-val=280。
+domain-val 按 test_1 的视觉簇比例抽取训练分布尾部，并通过随机搜索约束类别像素分布。
+新 domain-val 各类比例与全量 GT 基本一致：
+Background 27.87%、Building 18.52%、Road 9.04%、Water 6.51%、Wasteland 1.87%、Forest 28.40%、Farmland 7.07%、Vehicle 0.73%。
+Vehicle 在 domain-val 有 182 张，Farmland 有 124 张，不再由 4 张图决定最佳 epoch。
+
+五、实机检查结果（RTX 5060 Laptop 8GB）
+
+- 768 单 batch forward/backward：通过，loss=1.6857，输出 1x8x768x768。
+- Mask2Former query：class 1x80x9，mask 1x80x192x192，尺寸正确。
+- PyTorch allocated peak：4.80 GB。
+- 1024 整图推理：通过，约 0.41 秒，allocated peak 3.83 GB。
+- 40 步正式训练前学习门禁：loss 1.8129->0.3271，crop mIoU 0.0128->0.7912。
+- DINO、FPN、pixel decoder、query decoder、dense head、class predictor 梯度全部非零且 finite。
+- 所有可训练参数 dtype 均为 FP32。
+- 伪标签小样本、断点保存/恢复、单通道 PNG 与 ZIP 格式检查均通过。
+
+六、旧结果处理与断点续训
+
+按用户要求，旧 best_supervised.pth、training_resume.pth、pipeline_state.json、旧曲线/CSV 和空 pseudo_v1 进度均已删除，没有保留旧 8 轮成绩。
+数据统计缓存、视觉域统计缓存和本次新门禁结果保留，以免重复花约 2 分钟统计 6996 张图片。
+
+新训练会从 epoch 1 开始。每个 epoch 结束后原子保存 training_resume.pth；程序中断后再次运行同一主文件会自动恢复 Student、EMA、optimizer、scheduler、AMP scaler、epoch、历史指标及噪声记忆。
+
+唯一需要运行：第四次实验_DINOv2L_Mask2Former.py

@@ -1,0 +1,51 @@
+{
+  "run_signature": "rtx5060_dinov2l_hybridfpn_fp32ema_balanceddomain_24_8_3_v3",
+  "official_scores": {
+    "experiment_1": 59.552158,
+    "experiment_2": 63.43695,
+    "experiment_3": 64.367924
+  },
+  "architecture": "DINOv2-L + gated top-down FPN + Mask2Former + dense semantic head",
+  "hardware_profile": "RTX 5060 Laptop 8GB",
+  "preferred_pretrained": "facebook/dinov2-large",
+  "fallback": "facebook/dinov2-base",
+  "crop_size": 768,
+  "batch_size": 1,
+  "gradient_accumulation": 8,
+  "training_workers": 4,
+  "evaluation_workers": 2,
+  "gradient_checkpointing": false,
+  "direct_inference_max_side": 1024,
+  "validation_and_pseudo_inference": "768 overlap sliding-window",
+  "single_submission_inference": "direct 1024",
+  "validation_loss_size": 256,
+  "validation_miou_size": "original 1024x1024",
+  "epochs": {
+    "supervised": 24,
+    "semi_supervised": 8,
+    "optional_v2": 3
+  },
+  "validation_interval": 1,
+  "early_stopping": false,
+  "automatic_resume": true,
+  "resume_checkpoint": "training_resume.pth",
+  "pipeline_state": "pipeline_state.json",
+  "label_mapping": "original 0->255; 1-8->internal 0-7",
+  "domain_validation": {
+    "clusters": 8,
+    "domain_val_target": 0.1,
+    "random_val_fraction": 0.04,
+    "selection": "test_1-proportional visual tails with class-distribution constraint"
+  },
+  "loss": "0.65 weighted CE + 0.30 Lovasz + 0.03 layer-averaged Mask2Former query loss",
+  "query_fusion": {
+    "initial": 0.05,
+    "maximum": 0.2
+  },
+  "lr_warmup_updates": 500,
+  "ema_decay": 0.999,
+  "ema_schedule": "fp32_warmup_v2",
+  "student_ema_dual_validation_epochs": 2,
+  "rare_sampler_unique_coverage": 0.85,
+  "seed": 2026
+}

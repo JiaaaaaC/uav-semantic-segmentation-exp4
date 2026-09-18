@@ -1,0 +1,28 @@
+# Python
+__pycache__/
+*.py[cod]
+
+# Large or regenerable training artifacts
+results/*.pth
+results/*.pth.tmp
+results/*.zip
+results/*.tmp.zip
+results/*.npz
+results/training_resume.pth
+results/pipeline_state.json
+results/pseudo_v1/
+results/pseudo_v2/
+results/predictions_single/
+results/predictions_tta/
+results/smoke_submission/
+results/*_metrics.csv
+results/*_curves.png
+results/*_best_class_iou.csv
+results/pseudo_*.csv
+results/pseudo_*.json
+results/submission_*_class_distribution.csv
+
+# Local data and ad-hoc diagnostics
+data/
+datasets/
+*.log
